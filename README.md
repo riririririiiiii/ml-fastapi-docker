@@ -212,6 +212,9 @@ Registered model and its versions:
 
 ## Screenshots (Practical Task 6)
 
+<details>
+<summary>Local run and Docker screenshots</summary>
+
 ### Local run (Uvicorn)
 
 Root endpoint:
@@ -247,6 +250,8 @@ Swagger documentation:
 Prediction:
 
 ![Docker predict](screenshots/docker_predict.png)
+
+</details>
 
 ## Disclaimer
 

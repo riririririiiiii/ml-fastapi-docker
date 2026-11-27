@@ -144,7 +144,6 @@ def api_online() -> bool:
         return False
 
 
-# ---------- header ----------
 head_left, head_right = st.columns([3, 1], vertical_alignment="center")
 with head_left:
     st.markdown(
@@ -164,7 +163,6 @@ with head_right:
 
 left, right = st.columns([3, 1.5], gap="large")
 
-# ---------- form ----------
 def synced(label, key, lo, hi, default, step=1, fmt=None):
     """Slider and number input bound to one value: change either, the other follows."""
     sk, nk = f"{key}_s", f"{key}_n"
@@ -237,7 +235,6 @@ with left:
 
     submitted = st.button("Estimate risk", type="primary", width="stretch")
 
-# ---------- call API ----------
 if submitted:
     conditions = conditions or []
     payload = {
@@ -264,7 +261,6 @@ if submitted:
     except requests.exceptions.RequestException as error:
         st.session_state["last"] = {"error": f"The API returned an error: {error}"}
 
-# ---------- result ----------
 with right:
     last = st.session_state.get("last")
 
