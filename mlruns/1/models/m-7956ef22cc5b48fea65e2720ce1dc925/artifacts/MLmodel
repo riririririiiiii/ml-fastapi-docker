@@ -1,0 +1,42 @@
+artifact_path: file:C:/Users/HomePC/OneDrive/Desktop/practice6/ml-fastapi-docker/mlruns/1/models/m-7956ef22cc5b48fea65e2720ce1dc925/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.pkl
+    predict_fn: predict
+    python_version: 3.12.10
+  sklearn:
+    code: null
+    pickled_model: model.pkl
+    serialization_format: cloudpickle
+    sklearn_version: 1.9.1
+    skops_trusted_types: null
+is_signature_from_type_hint: false
+mlflow_version: 3.18.0
+model_id: m-7956ef22cc5b48fea65e2720ce1dc925
+model_size_bytes: 1397979
+model_uuid: m-7956ef22cc5b48fea65e2720ce1dc925
+prompts: null
+run_id: 16d0f7b6b1684efcb8840db5ca056c13
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "double", "name": "age", "required": true}, {"type": "long",
+    "name": "anaemia", "required": true}, {"type": "long", "name": "creatinine_phosphokinase",
+    "required": true}, {"type": "long", "name": "diabetes", "required": true}, {"type":
+    "long", "name": "ejection_fraction", "required": true}, {"type": "long", "name":
+    "high_blood_pressure", "required": true}, {"type": "double", "name": "platelets",
+    "required": true}, {"type": "double", "name": "serum_creatinine", "required":
+    true}, {"type": "long", "name": "serum_sodium", "required": true}, {"type": "long",
+    "name": "sex", "required": true}, {"type": "long", "name": "smoking", "required":
+    true}]'
+  outputs: '[{"type": "long", "required": true}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-11-27 09:11:50.562062'

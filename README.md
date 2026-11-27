@@ -1,6 +1,9 @@
-# Heart Failure Prediction API (FastAPI + Docker)
+# Heart Failure Prediction API (FastAPI + Docker + Streamlit + MLflow)
 
-A machine learning model that predicts the risk of a death event for a heart failure patient, deployed as a REST API with FastAPI and packaged in a Docker container.
+A machine learning model that predicts the risk of a death event for a heart failure patient. The project has two parts:
+
+- **Practical Task 6:** the model is deployed as a REST API with FastAPI and packaged in a Docker container.
+- **SIS-3:** a Streamlit frontend for user interaction and MLflow integration for experiment tracking and model registration.
 
 ## Dataset
 Source: [Heart Failure Clinical Data (Kaggle)](https://www.kaggle.com/datasets/andrewmvd/heart-failure-clinical-data), 299 patients: `heart_failure_clinical_records_dataset.csv`.
@@ -28,16 +31,23 @@ Accuracy: 0.717. The metrics are modest because the dataset is small and the `ti
 
 ```
 ml-fastapi-docker/
-├── main.py            # FastAPI app
-├── train.py           # trains and saves the model
-├── model.joblib       # saved model
+├── main.py                # FastAPI app
+├── train.py               # trains and saves the model (Practical Task 6)
+├── model.joblib           # saved model served by the API
+├── streamlit_app.py       # Streamlit frontend (SIS-3)
+├── train_mlflow.py        # MLflow experiment tracking (SIS-3)
+├── register_model.py      # MLflow Model Registry (SIS-3)
+├── mlflow.db              # MLflow tracking and registry database (SQLite)
+├── .streamlit/
+│   └── config.toml        # Streamlit theme
 ├── heart_failure_clinical_records_dataset.csv
-├── requirements.txt   # Python dependencies
-├── Dockerfile         # container instructions
+├── requirements.txt       # dependencies of the API
+├── requirements-sis3.txt  # API + Streamlit + MLflow dependencies
+├── Dockerfile             # container instructions
 ├── .dockerignore
 ├── .gitignore
 ├── README.md
-└── screenshots/       # screenshots of the checks
+└── screenshots/           # screenshots of the checks
 ```
 
 ## API endpoints
@@ -80,7 +90,7 @@ Example response:
 
 ```bash
 python -m venv venv
-venv\Scripts\activate         
+venv\Scripts\activate
 pip install -r requirements.txt
 python train.py
 uvicorn main:app --reload
@@ -101,7 +111,106 @@ Open http://127.0.0.1:8000/ and http://127.0.0.1:8000/docs. The address `0.0.0.0
 
 If the model is retrained with `train.py`, rebuild the image so that the container uses the new `model.joblib`.
 
-## Screenshots
+The Docker image contains only the API. The Streamlit app and MLflow run locally and use `requirements-sis3.txt`.
+
+---
+
+# SIS-3: Streamlit frontend and MLflow
+
+SIS-3 extends the deployed API with a user interface and with experiment tracking and model registration.
+
+```bash
+pip install -r requirements-sis3.txt
+```
+
+## Streamlit frontend
+
+`streamlit_app.py` is a form for the 11 patient features. Age, ejection fraction, serum sodium and serum creatinine can be set with a slider or typed into a number field; the two stay in sync. Pressing **Estimate risk** sends the data to `POST /predict` of the FastAPI service and shows the risk level, the probability of a death event and the entered values. The header shows whether the API is online.
+
+Run (two terminals):
+
+```bash
+uvicorn main:app --reload
+streamlit run streamlit_app.py
+```
+
+Open http://localhost:8501. The API address can be changed with the `API_URL` environment variable (default `http://127.0.0.1:8000`).
+
+Low risk example:
+
+![Streamlit low risk](screenshots/streamlit_low.png)
+
+High risk example:
+
+![Streamlit high risk](screenshots/streamlit_high.png)
+
+## MLflow experiment tracking
+
+`train_mlflow.py` creates the experiment `heart-failure-classification` (SQLite backend `mlflow.db`) and trains five configurations on the same 80/20 split as in `train.py`. Each configuration is one MLflow run that logs:
+
+- **Parameters:** model type, `random_state` and the hyperparameters of the model.
+- **Metrics:** accuracy, precision, recall, F1-score, macro F1 on the test set, and mean and standard deviation of F1 in 5-fold stratified cross-validation on the training set (`cv_f1_mean`, `cv_f1_std`).
+- **Artifacts:** the trained model (`mlflow.sklearn.log_model`, with an input example) and `classification_report.txt`.
+
+```bash
+python train_mlflow.py
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+Open http://127.0.0.1:5000.
+
+| Run | Model | Main parameters | Accuracy | F1 (test) | CV F1 mean |
+|-----|-------|-----------------|----------|-----------|------------|
+| rf_baseline | RandomForest | 200 trees, balanced | 0.717 | 0.564 | 0.603 |
+| rf_depth5 | RandomForest | 100 trees, max_depth=5, balanced | 0.700 | 0.550 | 0.630 |
+| rf_deep | RandomForest | 300 trees, max_depth=8, min_samples_leaf=3, balanced | 0.717 | 0.605 | 0.608 |
+| logreg_scaled | LogisticRegression + StandardScaler | C=1.0, balanced | 0.700 | 0.526 | 0.669 |
+| gboost | GradientBoosting | 100 trees, learning_rate=0.05, max_depth=2 | 0.717 | 0.414 | 0.482 |
+
+F1 is for the positive class (death event). The test set has only 60 patients, so differences of a few points are within noise. The best configuration is chosen by cross-validated F1 on the training set, not by the test set.
+
+Experiment with all runs:
+
+![MLflow experiment](screenshots/mlflow_experiment.png)
+
+Comparison of the runs:
+
+![MLflow compare plot](screenshots/mlflow_compare_plot.png)
+
+![MLflow compare params](screenshots/mlflow_compare_params.png)
+
+One run with its parameters and metrics:
+
+![MLflow run](screenshots/mlflow_run.png)
+
+Logged model artifacts:
+
+![MLflow artifacts](screenshots/mlflow_artifacts.png)
+
+## MLflow Model Registry
+
+`register_model.py` registers the models in the MLflow Model Registry under the name `heart-failure-classifier`:
+
+| Version | Alias | Run | Description |
+|---------|-------|-----|-------------|
+| 1 | `baseline` | rf_baseline | Practical Task 6 configuration |
+| 2 | `champion` | logreg_scaled | Best by cross-validated F1 (0.669) |
+
+```bash
+python register_model.py
+```
+
+The script can be run again safely: a run that is already registered is not registered twice.
+
+A registered model can be loaded by alias, for example `mlflow.sklearn.load_model("models:/heart-failure-classifier@champion")`. The API in `main.py` still serves `model.joblib` (the baseline from `train.py`); the registry is used for versioning and comparison of the models.
+
+Registered model and its versions:
+
+![MLflow registry](screenshots/mlflow_registry.png)
+
+![MLflow versions](screenshots/mlflow_versions.png)
+
+## Screenshots (Practical Task 6)
 
 ### Local run (Uvicorn)
 
